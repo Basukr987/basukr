@@ -71,13 +71,27 @@
   commit and push.
 
 ## Our tool (filled in during Phase 1)
-- Team:
-- Tool name:
-- Problem:
-- Who records / who decides:
-- Table name and columns:
-- Pages: index.html = entry page; dashboard.html = dashboard
+- Team: MCL team, IIM Sambalpur MDP
+- Tool name: Cosmetics Order Tracker
+- Problem: a (made-up) cosmetics wholesaler takes retailer orders by phone,
+  WhatsApp and email and loses track of dispatch and unpaid amounts.
+- Who records / who decides: order desk staff record orders; the owner
+  watches the dashboard and chases outstanding payments.
+- Table name and columns: orders - id, created_at, order_no (ORD-YYYY-00001,
+  made by the database), retailer_name, location (city), state, brand,
+  product, quantity, order_value, amount_received, order_channel,
+  dispatch_mode, tracking_number, urgency, status, notes
+- Pages: index.html = entry page; dashboard.html = dashboard;
+  track.html (later, optional) = public order tracking
 
 ## Progress Log (newest entry at the bottom)
 - Phase 0 (starter): placeholder index.html, config.js without settings and
   this CLAUDE.md. Next: Phase 1 - the table and the entry page.
+- Phase 1 (table + entry page): database/01-setup.sql creates the "orders"
+  table with automatic order numbers. index.html records a new order and
+  lists recent orders with search; each order's status, amount received,
+  dispatch mode and tracking number can be updated. style.css is the shared
+  look. dashboard.html is a placeholder. Works: code written, not yet tested
+  live (Data Keeper must run 01-setup.sql and fill config.js). Known
+  problems: none known yet. Next: Phase 2 - the dashboard (totals and
+  Chart.js charts).

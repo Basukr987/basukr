@@ -1,0 +1,40 @@
+/* style.css - shared look for every page */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; font-size: 17px;
+       color: #1f2937; background: #f5f3f7; }
+header { background: #7c2d5b; color: #fff; padding: 12px 16px; }
+header h1 { margin: 0; font-size: 22px; }
+header p { margin: 2px 0 0; font-size: 14px; opacity: .85; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px;
+      background: #fff; border-bottom: 1px solid #e5e7eb; }
+nav a { padding: 10px 16px; border-radius: 8px; text-decoration: none;
+        color: #7c2d5b; font-weight: bold; border: 2px solid #7c2d5b; }
+nav a.active { background: #7c2d5b; color: #fff; }
+main { max-width: 900px; margin: 0 auto; padding: 16px; }
+.card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+h2 { margin-top: 0; font-size: 20px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+label { display: block; font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+input, select, textarea { width: 100%; padding: 12px; font-size: 17px;
+        border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+textarea { min-height: 70px; }
+button { padding: 14px 20px; font-size: 17px; font-weight: bold; border: 0;
+         border-radius: 8px; background: #7c2d5b; color: #fff; cursor: pointer; }
+button.small { padding: 10px 14px; font-size: 15px; }
+button:disabled { opacity: .6; }
+.msg { padding: 12px; border-radius: 8px; margin: 12px 0; display: none; }
+.msg.ok { display: block; background: #dcfce7; color: #166534; }
+.msg.err { display: block; background: #fee2e2; color: #991b1b; }
+.order { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.order .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.order .no { font-weight: bold; color: #7c2d5b; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px;
+         font-weight: bold; }
+.u-High { background: #fee2e2; color: #991b1b; }
+.u-Medium { background: #fef3c7; color: #92400e; }
+.u-Low { background: #e0f2fe; color: #075985; }
+.edit { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+@media (min-width: 640px) { .edit { grid-template-columns: 1fr 1fr; align-items: end; } }
+.muted { color: #6b7280; font-size: 14px; }

@@ -3,30 +3,240 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team tool - coming soon</title>
-  <style>
-    body { font-family: Arial, sans-serif; color: #1f2937;
-           max-width: 640px; margin: 40px auto; padding: 0 16px; }
-    .box { border: 2px dashed #c2410c; border-radius: 12px; padding: 20px; }
-    .ok { color: #047857; font-weight: bold; }
-    .warn { color: #b45309; font-weight: bold; }
-  </style>
+  <title>Cosmetics Order Tracker - Record order</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="box">
-    <h1>Our team's tool is coming soon</h1>
-    <p>This placeholder page will be replaced in Phase 1 of the workshop.</p>
-    <p id="config-check">Checking database settings...</p>
-  </div>
+  <header>
+    <h1>Cosmetics Order Tracker</h1>
+    <p>Retailer orders, dispatch and payments (practice data only)</p>
+  </header>
+  <nav>
+    <a href="index.html" class="active">Record order</a>
+    <a href="dashboard.html">Dashboard</a>
+  </nav>
+
+  <main>
+    <div id="top-msg" class="msg"></div>
+
+    <section class="card">
+      <h2>New retailer order</h2>
+      <p class="muted">The order number (like ORD-2026-00001) is made automatically.</p>
+      <form id="order-form">
+        <div class="grid">
+          <div><label for="retailer_name">Retailer / shop name *</label>
+               <input id="retailer_name" required placeholder="e.g. Sample Beauty Store"></div>
+          <div><label for="location">City / town *</label>
+               <input id="location" required placeholder="e.g. Guwahati"></div>
+          <div><label for="state">State / UT *</label>
+               <select id="state" required></select></div>
+          <div><label for="order_channel">Order came through</label>
+               <select id="order_channel">
+                 <option>Phone</option><option>WhatsApp</option><option>Email</option>
+                 <option>In Person</option><option>Other</option>
+               </select></div>
+          <div><label for="brand">Brand *</label>
+               <input id="brand" required placeholder="e.g. Brand A"></div>
+          <div><label for="product">Product *</label>
+               <input id="product" required placeholder="e.g. Face Wash 100 ml"></div>
+          <div><label for="quantity">Quantity (units) *</label>
+               <input id="quantity" type="number" min="1" step="1" required inputmode="numeric"></div>
+          <div><label for="order_value">Order value (Rs) *</label>
+               <input id="order_value" type="number" min="0" step="0.01" required inputmode="decimal"></div>
+          <div><label for="amount_received">Amount received so far (Rs)</label>
+               <input id="amount_received" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
+          <div><label for="urgency">Urgency</label>
+               <select id="urgency"><option>Low</option><option selected>Medium</option><option>High</option></select></div>
+        </div>
+        <div style="margin-top:12px"><label for="notes">Notes</label>
+             <textarea id="notes" placeholder="Anything special about this order"></textarea></div>
+        <div style="margin-top:14px"><button type="submit" id="save-btn">Save order</button></div>
+        <div id="form-msg" class="msg"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Recent orders</h2>
+      <p class="muted">Update status, payment and dispatch details here, then press Save.</p>
+      <input id="search" placeholder="Search by order no., retailer, brand or product" style="margin-bottom:12px">
+      <div id="list">Loading orders...</div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script>
-    var el = document.getElementById("config-check");
-    var url = window.SUPABASE_URL || "";
-    var key = window.SUPABASE_PUBLISHABLE_KEY || "";
-    var ready = url.indexOf("PASTE") === -1 && key.indexOf("sb_publishable_") === 0;
-    el.textContent = ready ? "Database settings: filled in \u2713"
-                           : "Database settings: not filled in yet (this is normal before Phase 1)";
-    el.className = ready ? "ok" : "warn";
+    var STATES = ["Arunachal Pradesh","Assam","Manipur","Meghalaya","Mizoram","Nagaland",
+      "Sikkim","Tripura","Andhra Pradesh","Bihar","Chhattisgarh","Goa","Gujarat","Haryana",
+      "Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra",
+      "Odisha","Punjab","Rajasthan","Tamil Nadu","Telangana","Uttar Pradesh","Uttarakhand",
+      "West Bengal","Andaman and Nicobar Islands","Chandigarh",
+      "Dadra and Nagar Haveli and Daman and Diu","Delhi","Jammu and Kashmir","Ladakh",
+      "Lakshadweep","Puducherry"];
+    var DISPATCH = ["", "India Post", "Courier", "Transport Agency", "Direct Delivery", "Other"];
+    var STATUSES = ["Open", "In progress", "Resolved"];
+
+    var stateSel = document.getElementById("state");
+    stateSel.innerHTML = '<option value="">-- choose --</option>';
+    STATES.forEach(function (s) { stateSel.add(new Option(s, s)); });
+
+    function show(id, text, ok) {
+      var el = document.getElementById(id);
+      el.textContent = text;
+      el.className = "msg " + (ok ? "ok" : "err");
+    }
+    function fail(id, what, err) {
+      show(id, "Sorry, we could not " + what + ". Please try again, or pass this error on: " +
+        (err && err.message ? err.message : String(err)), false);
+    }
+    function rupees(n) { return "Rs " + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
+
+    var db = null;
+    try {
+      db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+    } catch (e) {
+      fail("top-msg", "connect to the database (check config.js)", e);
+      document.getElementById("list").textContent = "";
+    }
+
+    var allOrders = [];
+
+    document.getElementById("order-form").addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      if (!db) return;
+      var row = {
+        retailer_name: document.getElementById("retailer_name").value.trim(),
+        location: document.getElementById("location").value.trim(),
+        state: stateSel.value,
+        order_channel: document.getElementById("order_channel").value,
+        brand: document.getElementById("brand").value.trim(),
+        product: document.getElementById("product").value.trim(),
+        quantity: parseInt(document.getElementById("quantity").value, 10),
+        order_value: Number(document.getElementById("order_value").value),
+        amount_received: Number(document.getElementById("amount_received").value || 0),
+        urgency: document.getElementById("urgency").value,
+        notes: document.getElementById("notes").value.trim() || null
+      };
+      if (row.amount_received > row.order_value) {
+        show("form-msg", "Amount received cannot be more than the order value.", false);
+        return;
+      }
+      var btn = document.getElementById("save-btn");
+      btn.disabled = true; btn.textContent = "Saving...";
+      try {
+        var res = await db.from("orders").insert(row).select("order_no").single();
+        if (res.error) throw res.error;
+        show("form-msg", "Saved. Order number: " + res.data.order_no, true);
+        ev.target.reset();
+        document.getElementById("amount_received").value = "0";
+        loadOrders();
+      } catch (e) {
+        fail("form-msg", "save the order", e);
+      }
+      btn.disabled = false; btn.textContent = "Save order";
+    });
+
+    async function loadOrders() {
+      if (!db) return;
+      try {
+        var res = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(100);
+        if (res.error) throw res.error;
+        allOrders = res.data || [];
+        renderList();
+      } catch (e) {
+        document.getElementById("list").textContent = "";
+        fail("top-msg", "load the orders", e);
+      }
+    }
+
+    function el(tag, text, cls) {
+      var e = document.createElement(tag);
+      if (text != null) e.textContent = text;
+      if (cls) e.className = cls;
+      return e;
+    }
+    function field(labelText, input) {
+      var d = el("div"); var l = el("label", labelText); d.appendChild(l); d.appendChild(input); return d;
+    }
+    function selectOf(options, value) {
+      var s = document.createElement("select");
+      options.forEach(function (o) { s.add(new Option(o === "" ? "-- not yet --" : o, o)); });
+      s.value = value || "";
+      return s;
+    }
+
+    function renderList() {
+      var q = document.getElementById("search").value.trim().toLowerCase();
+      var list = document.getElementById("list");
+      list.innerHTML = "";
+      var rows = allOrders.filter(function (o) {
+        if (!q) return true;
+        return [o.order_no, o.retailer_name, o.brand, o.product, o.location]
+          .join(" ").toLowerCase().indexOf(q) !== -1;
+      });
+      if (!rows.length) { list.textContent = q ? "No orders match your search." : "No orders yet. Add the first one above."; return; }
+
+      rows.forEach(function (o) {
+        var box = el("div", null, "order");
+        var top = el("div", null, "top");
+        top.appendChild(el("span", o.order_no, "no"));
+        top.appendChild(el("span", o.urgency + " urgency", "badge u-" + o.urgency));
+        box.appendChild(top);
+        box.appendChild(el("div", o.retailer_name + " - " + o.location + ", " + o.state));
+        box.appendChild(el("div", o.brand + " / " + o.product + " - " + o.quantity + " units"));
+        var due = Number(o.order_value) - Number(o.amount_received);
+        box.appendChild(el("div", "Value " + rupees(o.order_value) + " | Received " +
+          rupees(o.amount_received) + " | Outstanding " + rupees(due), "muted"));
+        box.appendChild(el("div", "Received on " + new Date(o.created_at).toLocaleString("en-IN") +
+          " via " + o.order_channel + (o.notes ? " | Note: " + o.notes : ""), "muted"));
+
+        var edit = el("div", null, "edit");
+        var st = selectOf(STATUSES, o.status);
+        var rec = document.createElement("input");
+        rec.type = "number"; rec.min = "0"; rec.step = "0.01"; rec.value = o.amount_received;
+        var dm = selectOf(DISPATCH, o.dispatch_mode);
+        var tn = document.createElement("input");
+        tn.value = o.tracking_number || ""; tn.placeholder = "Consignment / AWB no.";
+        edit.appendChild(field("Status", st));
+        edit.appendChild(field("Amount received (Rs)", rec));
+        edit.appendChild(field("Dispatch mode", dm));
+        edit.appendChild(field("Tracking number", tn));
+        box.appendChild(edit);
+
+        var btn = el("button", "Save changes", "small");
+        btn.style.marginTop = "10px";
+        var msg = el("div", null, "msg");
+        msg.id = "msg-" + o.id;
+        btn.addEventListener("click", async function () {
+          var upd = {
+            status: st.value,
+            amount_received: Number(rec.value || 0),
+            dispatch_mode: dm.value || null,
+            tracking_number: tn.value.trim() || null
+          };
+          if (upd.amount_received > Number(o.order_value)) {
+            show(msg.id, "Amount received cannot be more than the order value.", false); return;
+          }
+          btn.disabled = true; btn.textContent = "Saving...";
+          try {
+            var res = await db.from("orders").update(upd).eq("id", o.id);
+            if (res.error) throw res.error;
+            Object.assign(o, upd);
+            renderList();
+            show("top-msg", "Updated order " + o.order_no + ".", true);
+          } catch (e) {
+            fail(msg.id, "update this order", e);
+            btn.disabled = false; btn.textContent = "Save changes";
+          }
+        });
+        box.appendChild(btn);
+        box.appendChild(msg);
+        list.appendChild(box);
+      });
+    }
+
+    document.getElementById("search").addEventListener("input", renderList);
+    loadOrders();
   </script>
 </body>
 </html>
