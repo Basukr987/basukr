@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cosmetics Order Tracker - Track order</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Cosmetics Order Tracker</h1>
+    <p>Retailer orders, dispatch and payments (practice data only)</p>
+  </header>
+  <nav>
+    <a href="index.html">Record order</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="track.html" class="active">Track order</a>
+  </nav>
+
+  <main>
+    <section class="card">
+      <h2>Track your order</h2>
+      <p class="muted">Type the order number you were given, for example ORD-2026-00001.</p>
+      <form id="track-form">
+        <label for="order_no">Order number</label>
+        <input id="order_no" required placeholder="ORD-2026-00001" autocapitalize="characters" autocomplete="off">
+        <div style="margin-top:12px"><button type="submit" id="go">Track</button></div>
+      </form>
+      <div id="msg" class="msg"></div>
+    </section>
+
+    <section class="card" id="result" style="display:none">
+      <h2 id="r-no"></h2>
+      <table><tbody id="r-body"></tbody></table>
+      <p class="muted" style="margin-top:12px">Status is updated by our order desk by hand.
+        For live courier tracking, use the tracking number on the courier's or India Post's own website.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+    var MEANING = {
+      "Open": "Order received - not yet dispatched",
+      "In progress": "Being packed or on the way",
+      "Resolved": "Completed"
+    };
+
+    function show(text, ok) {
+      var el = document.getElementById("msg");
+      el.textContent = text; el.className = "msg " + (ok ? "ok" : "err");
+    }
+
+    document.getElementById("track-form").addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      var no = document.getElementById("order_no").value.trim().toUpperCase();
+      var btn = document.getElementById("go");
+      document.getElementById("result").style.display = "none";
+      document.getElementById("msg").className = "msg";
+      btn.disabled = true; btn.textContent = "Searching...";
+      try {
+        var db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+        // Only limited columns: no prices, payments, notes or shop name.
+        var res = await db.from("orders")
+          .select("order_no, created_at, location, state, status, dispatch_mode, tracking_number")
+          .eq("order_no", no).maybeSingle();
+        if (res.error) throw res.error;
+        if (!res.data) {
+          show("No order found with number " + no + ". Please check the number and try again.", false);
+        } else {
+          var o = res.data;
+          document.getElementById("r-no").textContent = o.order_no;
+          var rows = [
+            ["Order date", new Date(o.created_at).toLocaleDateString("en-IN")],
+            ["Deliver to", o.location + ", " + o.state],
+            ["Status", MEANING[o.status] || o.status],
+            ["Dispatched by", o.dispatch_mode || "Not dispatched yet"],
+            ["Tracking number", o.tracking_number || "Not available yet"]
+          ];
+          var body = document.getElementById("r-body");
+          body.innerHTML = "";
+          rows.forEach(function (r) {
+            var tr = document.createElement("tr");
+            var th = document.createElement("th"); th.textContent = r[0];
+            var td = document.createElement("td"); td.textContent = r[1];
+            tr.appendChild(th); tr.appendChild(td); body.appendChild(tr);
+          });
+          document.getElementById("result").style.display = "block";
+        }
+      } catch (e) {
+        show("Sorry, we could not look up the order. Please try again, or pass this error on: " +
+          (e && e.message ? e.message : String(e)), false);
+      }
+      btn.disabled = false; btn.textContent = "Track";
+    });
+  </script>
+</body>
+</html>

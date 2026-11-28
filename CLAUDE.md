@@ -103,3 +103,11 @@
   time. Works: checked on phone and desktop size with fake data; not yet
   tested live. Known problems: none known. Next: optional track.html
   (public order tracking by order number).
+- Phase 3 (tracking page): track.html lets anyone type an order number and
+  see only order date, city/state, status, dispatch mode and tracking
+  number (no prices, payments, notes or shop name). "Track order" added to
+  the menu on all 3 pages. Works: checked at phone size with fake data
+  (found and not-found cases); not yet tested live. Known problems: the
+  page hides prices on screen, but with no login anyone with the link can
+  still read the full table, so keep all data made up. Next: test all 3
+  pages live and fix anything the team finds.
