@@ -38,3 +38,16 @@ button:disabled { opacity: .6; }
 .edit { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
 @media (min-width: 640px) { .edit { grid-template-columns: 1fr 1fr; align-items: end; } }
 .muted { color: #6b7280; font-size: 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.filters button { background: #fff; color: #7c2d5b; border: 2px solid #7c2d5b; padding: 10px 14px; font-size: 15px; }
+.filters button.on { background: #7c2d5b; color: #fff; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+@media (min-width: 640px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+.tile { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.tile .k { font-size: 14px; color: #6b7280; }
+.tile .v { font-size: 24px; font-weight: bold; margin-top: 4px; overflow-wrap: anywhere; }
+.chart-box { position: relative; height: 280px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e5e7eb; }
+td.num, th.num { text-align: right; }

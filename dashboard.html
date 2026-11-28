@@ -15,12 +15,180 @@
     <a href="index.html">Record order</a>
     <a href="dashboard.html" class="active">Dashboard</a>
   </nav>
+
   <main>
-    <section class="card">
-      <h2>Dashboard - coming in Phase 2</h2>
-      <p>Totals and charts will appear here. For now, record orders on the
-         <a href="index.html">Record order</a> page.</p>
+    <div id="top-msg" class="msg"></div>
+
+    <div class="filters" id="filters">
+      <button data-p="month" class="on">This month</button>
+      <button data-p="lastmonth">Last month</button>
+      <button data-p="fy">This financial year</button>
+      <button data-p="all">All time</button>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="k">Orders</div><div class="v" id="t-orders">-</div></div>
+      <div class="tile"><div class="k">Total order value</div><div class="v" id="t-value">-</div></div>
+      <div class="tile"><div class="k">Amount received</div><div class="v" id="t-received">-</div></div>
+      <div class="tile"><div class="k">Outstanding from retailers</div><div class="v" id="t-due">-</div></div>
+      <div class="tile"><div class="k">Orders not yet resolved</div><div class="v" id="t-open">-</div></div>
+      <div class="tile"><div class="k">High-urgency, not resolved</div><div class="v" id="t-high">-</div></div>
+    </div>
+
+    <section class="card"><h2>Order value by brand (Rs)</h2>
+      <div class="chart-box"><canvas id="c-brand"></canvas></div></section>
+    <section class="card"><h2>Outstanding amount by state (Rs)</h2>
+      <div class="chart-box"><canvas id="c-state"></canvas></div></section>
+    <section class="card"><h2>Number of orders by status</h2>
+      <div class="chart-box"><canvas id="c-status"></canvas></div></section>
+    <section class="card"><h2>Order value by month (Rs)</h2>
+      <div class="chart-box"><canvas id="c-month"></canvas></div></section>
+
+    <section class="card"><h2>Orders with money still due</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Order no.</th><th>Retailer</th><th>Status</th><th class="num">Due (Rs)</th></tr></thead>
+        <tbody id="due-body"><tr><td colspan="4">Loading...</td></tr></tbody>
+      </table></div>
     </section>
   </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    var BAR = "#257de0";
+    var all = [];
+    var charts = {};
+    var period = "month";
+
+    function fail(what, err) {
+      var el = document.getElementById("top-msg");
+      el.textContent = "Sorry, we could not " + what + ". Please try again, or pass this error on: " +
+        (err && err.message ? err.message : String(err));
+      el.className = "msg err";
+    }
+    function rupees(n) { return "Rs " + Math.round(Number(n || 0)).toLocaleString("en-IN"); }
+    function due(o) { return Math.max(0, Number(o.order_value) - Number(o.amount_received)); }
+
+    // Start and end dates for the chosen period. India's financial year starts 1 April.
+    function range(p) {
+      var now = new Date(), y = now.getFullYear(), m = now.getMonth();
+      if (p === "month") return [new Date(y, m, 1), new Date(y, m + 1, 1)];
+      if (p === "lastmonth") return [new Date(y, m - 1, 1), new Date(y, m, 1)];
+      if (p === "fy") { var fy = m >= 3 ? y : y - 1; return [new Date(fy, 3, 1), new Date(fy + 1, 3, 1)]; }
+      return [null, null];
+    }
+
+    function sumBy(rows, keyFn, valFn) {
+      var map = {};
+      rows.forEach(function (o) { var k = keyFn(o); map[k] = (map[k] || 0) + valFn(o); });
+      return map;
+    }
+
+    function drawBar(id, labels, values, horizontal, money) {
+      if (charts[id]) charts[id].destroy();
+      var valueAxis = {
+        beginAtZero: true, grid: { color: "#eef0f3" },
+        ticks: { color: "#666", callback: function (v) { return Number(v).toLocaleString("en-IN"); } }
+      };
+      if (!money) valueAxis.ticks.precision = 0;
+      var catAxis = { grid: { display: false }, ticks: { color: "#444" } };
+      charts[id] = new Chart(document.getElementById(id), {
+        type: "bar",
+        data: { labels: labels, datasets: [{ data: values, backgroundColor: BAR,
+          borderRadius: 4, borderSkipped: "start", maxBarThickness: 36 }] },
+        options: {
+          indexAxis: horizontal ? "y" : "x",
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: function (c) {
+              var v = horizontal ? c.parsed.x : c.parsed.y;
+              return money ? rupees(v) : v + " orders"; } } } },
+          scales: horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis }
+        }
+      });
+    }
+
+    function topN(map, n) {
+      return Object.keys(map).map(function (k) { return [k, map[k]]; })
+        .sort(function (a, b) { return b[1] - a[1]; }).slice(0, n);
+    }
+
+    function render() {
+      var r = range(period);
+      var rows = all.filter(function (o) {
+        var d = new Date(o.created_at);
+        return !r[0] || (d >= r[0] && d < r[1]);
+      });
+
+      var value = 0, received = 0, open = 0, high = 0;
+      rows.forEach(function (o) {
+        value += Number(o.order_value); received += Number(o.amount_received);
+        if (o.status !== "Resolved") { open++; if (o.urgency === "High") high++; }
+      });
+      document.getElementById("t-orders").textContent = rows.length;
+      document.getElementById("t-value").textContent = rupees(value);
+      document.getElementById("t-received").textContent = rupees(received);
+      document.getElementById("t-due").textContent = rupees(value - received);
+      document.getElementById("t-open").textContent = open;
+      document.getElementById("t-high").textContent = high;
+
+      var brands = topN(sumBy(rows, function (o) { return o.brand; }, function (o) { return Number(o.order_value); }), 10);
+      drawBar("c-brand", brands.map(function (b) { return b[0]; }), brands.map(function (b) { return b[1]; }), true, true);
+
+      var states = topN(sumBy(rows.filter(function (o) { return due(o) > 0; }),
+        function (o) { return o.state; }, due), 10);
+      drawBar("c-state", states.map(function (s) { return s[0]; }), states.map(function (s) { return s[1]; }), true, true);
+
+      var st = sumBy(rows, function (o) { return o.status; }, function () { return 1; });
+      var sl = ["Open", "In progress", "Resolved"];
+      drawBar("c-status", sl, sl.map(function (s) { return st[s] || 0; }), false, false);
+
+      var months = sumBy(rows, function (o) { return o.created_at.slice(0, 7); }, function (o) { return Number(o.order_value); });
+      var mk = Object.keys(months).sort();
+      drawBar("c-month", mk.map(function (k) {
+        return new Date(k + "-01T00:00:00").toLocaleString("en-IN", { month: "short", year: "numeric" });
+      }), mk.map(function (k) { return months[k]; }), false, true);
+
+      var body = document.getElementById("due-body");
+      body.innerHTML = "";
+      var dueRows = rows.filter(function (o) { return due(o) > 0; })
+        .sort(function (a, b) { return due(b) - due(a); });
+      if (!dueRows.length) {
+        var tr0 = document.createElement("tr"); var td0 = document.createElement("td");
+        td0.colSpan = 4; td0.textContent = "Nothing due for this period."; tr0.appendChild(td0); body.appendChild(tr0);
+      }
+      dueRows.forEach(function (o) {
+        var tr = document.createElement("tr");
+        [o.order_no, o.retailer_name, o.status, Math.round(due(o)).toLocaleString("en-IN")].forEach(function (t, i) {
+          var td = document.createElement("td"); td.textContent = t; if (i === 3) td.className = "num"; tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    }
+
+    document.getElementById("filters").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"); if (!b) return;
+      period = b.getAttribute("data-p");
+      document.querySelectorAll("#filters button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      render();
+    });
+
+    (async function () {
+      try {
+        if (!window.Chart) throw new Error("Chart.js did not load (check the internet connection)");
+        var db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+        var res = await db.from("orders")
+          .select("order_no, created_at, retailer_name, state, brand, order_value, amount_received, urgency, status")
+          .order("created_at", { ascending: true });
+        if (res.error) throw res.error;
+        all = res.data || [];
+        render();
+      } catch (e) {
+        document.getElementById("due-body").innerHTML = "";
+        fail("load the dashboard", e);
+      }
+    })();
+  </script>
 </body>
 </html>

@@ -95,3 +95,11 @@
   live (Data Keeper must run 01-setup.sql and fill config.js). Known
   problems: none known yet. Next: Phase 2 - the dashboard (totals and
   Chart.js charts).
+- Phase 2 (dashboard): dashboard.html shows 6 total cards (orders, order
+  value, received, outstanding, not resolved, high-urgency not resolved),
+  4 Chart.js bar charts (value by brand, outstanding by state, orders by
+  status, value by month) and a table of orders with money due. Period
+  buttons: this month, last month, this financial year (from 1 April), all
+  time. Works: checked on phone and desktop size with fake data; not yet
+  tested live. Known problems: none known. Next: optional track.html
+  (public order tracking by order number).
